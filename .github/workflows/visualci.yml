@@ -41,6 +41,9 @@ jobs:
           for f in tests/visual/snapshots/*.png; do
             name=$(basename "$f" .png)
             renderer=${name##*-}
+            # A GitHub runner has no GPU, so the WebGPU renderer falls back to WebGL there:
+            # those renders aren't WebGPU's, so they're left out.
+            [ "$renderer" = webgpu ] && continue
             mkdir -p "visualci-out/$renderer"
             cp "$f" "visualci-out/$renderer/${name%-*}.png"
           done
