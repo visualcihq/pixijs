@@ -9,7 +9,7 @@ on:
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
 
@@ -22,7 +22,13 @@ jobs:
       - name: Render every visual scene
         run: |
           find tests/visual/snapshots -name '*.png' -delete
-          xvfb-run --auto-servernum npm run test:visual || true
+          # Progress: the scenes run in one Jest file, which prints nothing until it ends.
+          (while sleep 60; do echo "renders so far: $(ls tests/visual/snapshots | grep -c png)"; done) &
+          # In CI the scenes load their assets from raw.githubusercontent.com/pixijs/pixijs/$GITHUB_SHA,
+          # which has no copy of this fork's commits: point them at the upstream commit this fork is based on.
+          GITHUB_SHA=5e6694b9b23ba16d0449d3a7a2ff053d8ed9aaa5 xvfb-run --auto-servernum \
+            npx jest --config .configs/jest.config.js --silent --testPathPattern=tests/visual || true
+          kill %1 || true
 
       - name: Collect renders
         run: |
