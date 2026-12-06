@@ -19,6 +19,11 @@ jobs:
       # Every scene writes its render as a new reference when the PNG is
       # missing, so removing the committed ones in this checkout gives a
       # fresh render of every scene for VisualCI to compare.
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Electron's sandbox needs;
+      # without this, Electron never opens its window and the run hangs.
+      - name: Allow Electron's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Render every visual scene
         run: |
           find tests/visual/snapshots -name '*.png' -delete
@@ -26,8 +31,8 @@ jobs:
           (while sleep 60; do echo "renders so far: $(ls tests/visual/snapshots | grep -c png)"; done) &
           # In CI the scenes load their assets from raw.githubusercontent.com/pixijs/pixijs/$GITHUB_SHA,
           # which has no copy of this fork's commits: point them at the upstream commit this fork is based on.
-          GITHUB_SHA=5e6694b9b23ba16d0449d3a7a2ff053d8ed9aaa5 xvfb-run --auto-servernum \
-            npx jest --config .configs/jest.config.js --silent --testPathPattern=tests/visual || true
+          GITHUB_SHA=5e6694b9b23ba16d0449d3a7a2ff053d8ed9aaa5 timeout 40m xvfb-run --auto-servernum \
+            npx jest --config .configs/jest.config.js --testPathPattern=tests/visual || true
           kill %1 || true
 
       - name: Collect renders
