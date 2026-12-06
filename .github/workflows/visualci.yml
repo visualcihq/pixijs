@@ -1,0 +1,41 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Project
+        uses: ./.github/actions/setup
+
+      # Every scene writes its render as a new reference when the PNG is
+      # missing, so removing the committed ones in this checkout gives a
+      # fresh render of every scene for VisualCI to compare.
+      - name: Render every visual scene
+        run: |
+          find tests/visual/snapshots -name '*.png' -delete
+          xvfb-run --auto-servernum npm run test:visual || true
+
+      - name: Collect renders
+        run: |
+          mkdir -p visualci-out
+          for f in tests/visual/snapshots/*.png; do
+            name=$(basename "$f" .png)
+            renderer=${name##*-}
+            mkdir -p "visualci-out/$renderer"
+            cp "$f" "visualci-out/$renderer/${name%-*}.png"
+          done
+          find visualci-out -name '*.png' | wc -l
+
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
